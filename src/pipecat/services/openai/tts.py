@@ -12,7 +12,7 @@ generating high-quality synthetic speech from text input.
 
 from collections.abc import AsyncGenerator
 from dataclasses import dataclass, field
-from typing import Literal
+from typing import Any, Literal
 
 from loguru import logger
 from openai import AsyncOpenAI, BadRequestError
@@ -71,6 +71,7 @@ class OpenAITTSSettings(TTSSettings):
         speed: Voice speed control (0.25 to 4.0, default 1.0).
     """
 
+    voice: str | dict[str, Any] | None | _NotGiven = field(default_factory=lambda: NOT_GIVEN)
     instructions: str | None | _NotGiven = field(default_factory=lambda: NOT_GIVEN)
     speed: float | None | _NotGiven = field(default_factory=lambda: NOT_GIVEN)
 
@@ -238,7 +239,14 @@ class OpenAITTSService(TTSService):
         if voice is None:
             yield ErrorFrame(error="OpenAI TTS voice must be specified")
             return
-        if voice not in VALID_VOICES:
+        if isinstance(voice, dict):
+            if not voice.get("id"):
+                yield ErrorFrame(error="OpenAI TTS custom voice must include an id")
+                return
+            request_voice = voice
+        elif voice in VALID_VOICES:
+            request_voice = VALID_VOICES[voice]
+        else:
             yield ErrorFrame(
                 error=f"OpenAI TTS voice {voice!r} is not supported "
                 f"(must be one of: {', '.join(sorted(VALID_VOICES))})"
@@ -249,7 +257,7 @@ class OpenAITTSService(TTSService):
             create_params = {
                 "input": text,
                 "model": self._settings.model,
-                "voice": VALID_VOICES[voice],
+                "voice": request_voice,
                 "response_format": "pcm",
             }
 

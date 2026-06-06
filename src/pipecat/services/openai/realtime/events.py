@@ -150,7 +150,7 @@ class AudioOutput(BaseModel):
     """
 
     format: PCMAudioFormat | PCMUAudioFormat | PCMAAudioFormat | None = None
-    voice: str | None = None
+    voice: str | dict[str, str] | None = None
     speed: float | None = None
 
 
