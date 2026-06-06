@@ -597,6 +597,7 @@ class ElevenLabsTTSService(WebsocketTTSService):
         # Context management for v1 multi API
         self._receive_task = None
         self._keepalive_task = None
+        self._voice_settings_sent_on_connection = False
 
     def can_generate_metrics(self) -> bool:
         """Check if this service can generate processing metrics.
@@ -771,6 +772,7 @@ class ElevenLabsTTSService(WebsocketTTSService):
             self._websocket = await websocket_connect(
                 url, max_size=16 * 1024 * 1024, additional_headers={"xi-api-key": self._api_key}
             )
+            self._voice_settings_sent_on_connection = False
 
             await self._call_event_handler("on_connected")
         except Exception as e:
@@ -971,10 +973,12 @@ class ElevenLabsTTSService(WebsocketTTSService):
                     self._partial_word = ""
                     self._partial_word_start_time = 0.0
 
-                    # Initialize context with voice settings and pronunciation dictionaries
+                    # Initialize context with voice settings and pronunciation dictionaries.
+                    # ElevenLabs requires voice_settings only on the first WS message.
                     msg: dict[str, Any] = {"text": " ", "context_id": context_id}
-                    if self._voice_settings:
+                    if self._voice_settings and not self._voice_settings_sent_on_connection:
                         msg["voice_settings"] = self._voice_settings
+                        self._voice_settings_sent_on_connection = True
                     if self._pronunciation_dictionary_locators:
                         msg["pronunciation_dictionary_locators"] = [
                             locator.model_dump()
