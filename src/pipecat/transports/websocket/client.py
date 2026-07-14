@@ -108,6 +108,7 @@ class WebsocketClientSession:
         self._leave_counter = 0
         self._task_manager: BaseTaskManager | None = None
         self._websocket: websockets.WebSocketClientProtocol | None = None  # pyright: ignore[reportAttributeAccessIssue]
+        self._connect_lock = asyncio.Lock()
 
     @property
     def task_manager(self) -> BaseTaskManager:
@@ -137,22 +138,23 @@ class WebsocketClientSession:
 
     async def connect(self):
         """Connect to the WebSocket server."""
-        if self._websocket:
-            return
+        async with self._connect_lock:
+            if self._websocket:
+                return
 
-        try:
-            self._websocket = await websocket_connect(
-                uri=self._uri,
-                open_timeout=10,
-                additional_headers=self._params.additional_headers,
-            )
-            self._client_task = self.task_manager.create_task(
-                self._client_task_handler(),
-                f"{self._transport_name}::WebsocketClientSession::_client_task_handler",
-            )
-            await self._callbacks.on_connected(self._websocket)
-        except TimeoutError:
-            logger.error(f"Timeout connecting to {self._uri}")
+            try:
+                self._websocket = await websocket_connect(
+                    uri=self._uri,
+                    open_timeout=10,
+                    additional_headers=self._params.additional_headers,
+                )
+                self._client_task = self.task_manager.create_task(
+                    self._client_task_handler(),
+                    f"{self._transport_name}::WebsocketClientSession::_client_task_handler",
+                )
+                await self._callbacks.on_connected(self._websocket)
+            except TimeoutError:
+                logger.error(f"Timeout connecting to {self._uri}")
 
     async def disconnect(self):
         """Disconnect from the WebSocket server."""
