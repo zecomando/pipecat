@@ -272,8 +272,8 @@ class WebsocketClientInputTransport(BaseInputTransport):
 
         if self._params.serializer:
             await self._params.serializer.setup(frame)
-        await self._session.connect()
         await self.set_transport_ready(frame)
+        await self._session.connect()
 
     async def stop(self, frame: EndFrame):
         """Stop the input transport and disconnect from WebSocket.
